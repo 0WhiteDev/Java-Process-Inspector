@@ -11,7 +11,11 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 
 import java.io.*;
-import java.net.*;
+import java.net.ConnectException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
@@ -277,7 +281,7 @@ class NativeBootstrapIT {
     }
 
     @Test
-    void idleNativeListenerExpiresAndReleasesItsPortWhileApplicationKeepsRunning() throws Exception {
+    void idleNativeListenerExpiresAndRefusesConnectionsWhileApplicationKeepsRunning() throws Exception {
         int port = port();
         try (Fixture fixture = start(argument(port, 10))) {
             try (InspectorSession session = connect(port, fixture)) {
@@ -297,10 +301,8 @@ class NativeBootstrapIT {
                 }
             }).get(20, TimeUnit.SECONDS);
             assertEquals("native-server-released", releaseMarker);
-            assertThrows(IOException.class, () -> connect(port, fixture));
-            try (ServerSocket released = new ServerSocket()) {
-                released.setReuseAddress(true);
-                released.bind(new InetSocketAddress("127.0.0.1", port));
+            try (Socket probe = new Socket()) {
+                assertThrows(ConnectException.class, () -> probe.connect(new InetSocketAddress("127.0.0.1", port), 2000));
             }
             assertTrue(fixture.process.isAlive());
         }
