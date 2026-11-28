@@ -1,8 +1,42 @@
 # MCP analysis server
 
-JPI exposes the JVM selected in its desktop window through a local STDIO MCP server. This mode requires Java 21 or newer and a packaged JPI JAR. It does not attach automatically or choose a process for the client.
+JPI requires Java 21 or newer and a packaged JAR. It does not attach automatically or choose a process for the client.
 
-## Connect a client
+## Connect to an existing JPI window
+
+1. Start JPI normally. Open **AI / MCP** under **Advanced**.
+2. Click **Enable local bridge** and confirm. Note the displayed port and click **Copy token**.
+3. Configure the MCP client with the displayed port and token, then start or reload its connection:
+
+```json
+{
+  "mcpServers": {
+    "jpi": {
+      "command": "java",
+      "args": ["-jar", "C:/tools/jpi.jar", "--mcp-bridge", "YOUR_PORT"],
+      "env": {"JPI_MCP_TOKEN": "YOUR_TOKEN"}
+    }
+  }
+}
+```
+
+Use an absolute JAR path, replace both placeholders, and use an absolute Java executable path if the client cannot find Java. Prefer a client secret environment setting where available; never commit the token or share it in chat. The token and port change each time you enable the bridge. The bridge binds an ephemeral port on loopback only, accepts one client at a time, and uses mutual challenge-response authentication. It does not use HTTP and is not intended for tunneling or remote access. Closing JPI or clicking **Disable bridge** disconnects the client, invalidates the token, and clears shared cases. The bridge is off by default and does not persist permission across restarts.
+
+The bridge does not open a window. It exposes only session status (PID and session ID), thread snapshots, and already collected exceptions from the current target. It does not decompile, capture class bytes, install probes, or start exception recordings. Switching targets invalidates in-flight results; it does not require reconnecting the client. Without an attached target, the case tools still work.
+
+### Share saved cases
+
+Use **Share saved cases...** in **AI / MCP** to explicitly select up to two `.jpisession` files. Opening a case in the workspace does not share it. The client cannot supply paths or list local files.
+
+| Tool | Result |
+| --- | --- |
+| `jpi_list_shared_cases` | Shared slots, titles, capture times, counts and partial coverage flag |
+| `jpi_get_case_evidence` | Nodes or edges, requested with `case`, `section` (`nodes` or `edges`), and optional `offset` and `limit` (up to 50) |
+| `jpi_compare_shared_cases` | Slot 2 minus slot 1 for capture and relationship counts; no replay or matching of individual invocations |
+
+Select **Stop sharing cases** to revoke access. Already delivered data cannot be recalled. The bridge exposes saved graph labels and details, which may contain sensitive values. It does not provide raw class files, case notes, or archive paths. Evidence types and partial coverage are preserved: graph correlations are not proof of causation.
+
+## Legacy: launch a separate JPI window
 
 Configure your MCP client to launch JPI as a subprocess:
 
@@ -21,11 +55,11 @@ Use the absolute path to your Java executable when `java` is not on the client's
 
 Use an agent from the same JPI build as the controller. A JVM still running an older JPI agent may need a restart before the new read-only thread snapshot operation is available.
 
-The client-launched window owns this MCP session. A JPI window started separately has its own session. STDIO cannot connect to an already running desktop process. Closing the client input ends the transport and closes its JPI window; the target application is not terminated. Closing that JPI window also stops its MCP transport. Headless environments expose the transport without a window and have no way to select a target in this MVP.
+In legacy mode the client-launched window owns the MCP session. Closing the client input ends the transport and closes that JPI window; the target application is not terminated. Closing that JPI window also stops its MCP transport. A headless legacy server has no way to select a target. Use the bridge instead to connect a headless client process to an existing desktop session.
 
-The transport implements newline-delimited UTF-8 JSON-RPC and negotiates MCP 2025-11-25, 2025-06-18, or 2024-11-05. Standard output contains protocol messages only. Diagnostics and other controller console output go to standard error. No TCP or HTTP listener is opened for MCP.
+Both modes implement newline-delimited UTF-8 JSON-RPC and negotiate MCP 2025-11-25, 2025-06-18, or 2024-11-05. Standard output contains protocol messages only. Diagnostics go to standard error. The legacy mode does not open an MCP listener unless the bridge is explicitly enabled in its GUI.
 
-## Tools
+## Legacy tools
 
 | Tool | Result |
 | --- | --- |

@@ -5,6 +5,8 @@ import dev.whitedev.jpi.attach.AttachService;
 import dev.whitedev.jpi.attach.InspectorSession;
 import dev.whitedev.jpi.attach.JvmDescriptor;
 import dev.whitedev.jpi.mcp.JpiMcpFacade;
+import dev.whitedev.jpi.mcp.McpErrorCode;
+import dev.whitedev.jpi.mcp.McpException;
 import dev.whitedev.jpi.mcp.McpJson;
 import dev.whitedev.jpi.mcp.McpSessionState;
 import dev.whitedev.jpi.mcp.tools.McpTools;
@@ -60,6 +62,16 @@ class McpIntegrationIT {
             try (InspectorSession session = new AttachService(new File(System.getProperty("jpi.agent.jar", "target/jpi.jar")))
                     .attach(new JvmDescriptor(pid, "MCP test fixture"))) {
                 McpSessionState state = new McpSessionState();
+                state.setSession(session);
+                McpTools diagnostics = new McpTools(new JpiMcpFacade(state), true);
+                var active = state.snapshot();
+                assertEquals(pid, diagnostics.call("jpi_get_session", new JsonObject(), active).get("pid"));
+                var threads = diagnostics.call("jpi_get_threads", new JsonObject(), active);
+                assertFalse(((List<?>) threads.get("threads")).isEmpty());
+                assertEquals("idle", diagnostics.call("jpi_get_exceptions", new JsonObject(), active).get("state"));
+                state.setSession(null);
+                assertEquals(McpErrorCode.SESSION_CHANGED, assertThrows(McpException.class,
+                        () -> diagnostics.call("jpi_get_threads", new JsonObject(), active)).code());
                 state.setSession(session);
                 McpTools tools = new McpTools(new JpiMcpFacade(state));
                 var info = call(tools, "jpi_get_session", Map.of());

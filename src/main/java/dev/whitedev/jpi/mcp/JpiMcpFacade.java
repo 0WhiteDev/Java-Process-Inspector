@@ -47,7 +47,18 @@ public final class JpiMcpFacade {
     }
 
     public Map<String, Object> execute(String tool, JsonObject arguments, McpSessionState.Snapshot expected) throws Exception {
-        Scope scope = new Scope(expected);
+        return execute(tool, arguments, expected, false);
+    }
+
+    public Map<String, Object> diagnostics(String tool, JsonObject arguments, McpSessionState.Snapshot expected) throws Exception {
+        if (!tool.equals("jpi_get_threads") && !tool.equals("jpi_get_exceptions"))
+            throw new McpException(McpErrorCode.INVALID_ARGUMENT, "Tool is not available on the local bridge.");
+        return execute(tool, arguments, expected, true);
+    }
+
+    private Map<String, Object> execute(String tool, JsonObject arguments, McpSessionState.Snapshot expected,
+                                        boolean diagnostics) throws Exception {
+        Scope scope = new Scope(expected, diagnostics);
         scope.check();
         if (!tool.equals("jpi_get_session")) scope.requireSession();
         Map<String, Object> result = switch (tool) {
@@ -85,6 +96,7 @@ public final class JpiMcpFacade {
 
     private final class Scope {
         private final McpSessionState.Snapshot snapshot;
+        private final boolean diagnostics;
         private final long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         private List<ClassSummary> inventory;
         private final Map<String, ClassSummary> byId = new LinkedHashMap<>();
@@ -93,8 +105,9 @@ public final class JpiMcpFacade {
         private String fingerprint;
         private TargetFingerprint capturedFingerprint;
 
-        private Scope(McpSessionState.Snapshot snapshot) {
+        private Scope(McpSessionState.Snapshot snapshot, boolean diagnostics) {
             this.snapshot = snapshot;
+            this.diagnostics = diagnostics;
         }
 
         private JpiMcpContext context() {
@@ -115,9 +128,11 @@ public final class JpiMcpFacade {
         private byte[] request(Operation operation, String payload) throws Exception {
             check();
             requireSession();
-            if (!READS.contains(operation))
+            if (!READS.contains(operation) || diagnostics
+                    && operation != Operation.THREAD_SNAPSHOT && operation != Operation.EXCEPTION_SNAPSHOT)
                 throw new McpException(McpErrorCode.INVALID_ARGUMENT, "Operation is not available through MCP.");
-            if (operation != Operation.SESSION_INFO && operation != Operation.TARGET_FINGERPRINT) captureFingerprint();
+            if (!diagnostics && operation != Operation.SESSION_INFO && operation != Operation.TARGET_FINGERPRINT)
+                captureFingerprint();
             try {
                 byte[] value = snapshot.session().request(operation, payload);
                 check();

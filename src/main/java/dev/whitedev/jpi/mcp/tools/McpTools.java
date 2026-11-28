@@ -7,18 +7,26 @@ import dev.whitedev.jpi.mcp.McpErrorCode;
 import dev.whitedev.jpi.mcp.McpException;
 import dev.whitedev.jpi.mcp.McpJson;
 import dev.whitedev.jpi.mcp.McpSessionState;
+import dev.whitedev.jpi.mcp.McpSharedCases;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class McpTools {
     private final Map<String, JsonObject> definitions = new LinkedHashMap<>();
     private final JpiMcpFacade facade;
+    private final boolean bridge;
 
     public McpTools(JpiMcpFacade facade) {
+        this(facade, false);
+    }
+
+    public McpTools(JpiMcpFacade facade, boolean bridge) {
         this.facade = facade;
+        this.bridge = bridge;
         add("jpi_get_session", "Read the current JPI session. Returns connected=false when no target is attached.", "");
         add("jpi_search_classes", "Search loaded class definitions. Use returned classloader-specific classId values for subsequent calls.", "query", string(1, 512), "limit", integer(50, 1, 500));
         add("jpi_get_class", "Read class metadata, methods and fields for an exact canonical definition.", "classId", id());
@@ -33,6 +41,14 @@ public final class McpTools {
         add("jpi_get_exceptions", "Read events already collected by Exception Analyzer. Does not start recording.", "", "limit", integer(100, 1, 500));
         add("jpi_get_target_fingerprint", "Capture JPI's fingerprint of currently loaded definitions. It can change as classes load.", "");
         add("jpi_investigate", "Use the existing Investigation Assistant to rank query-related methods and correlate available evidence. Scores are heuristic candidates, not proof. Installs no probes.", "query", string(2, 200), "maxResults", integer(20, 1, 100));
+        if (bridge) {
+            definitions.keySet().retainAll(Set.of("jpi_get_session", "jpi_get_threads", "jpi_get_exceptions"));
+            add("jpi_list_shared_cases", "List only cases explicitly shared in the desktop window.", "");
+            add("jpi_get_case_evidence", "Page through saved evidence nodes or edges from a shared case.",
+                    "case,section", integer(1, 1, 2), string(5, 5), "offset", integer(0, 0, 8000),
+                    "limit", integer(25, 1, 50));
+            add("jpi_compare_shared_cases", "Compare capture totals and evidence counts for the two shared cases.", "");
+        }
     }
 
     public List<JsonObject> definitions() {
@@ -44,6 +60,11 @@ public final class McpTools {
     }
 
     public Map<String, Object> call(String name, JsonObject arguments, McpSessionState.Snapshot expected) throws Exception {
+        return call(name, arguments, expected, List.of());
+    }
+
+    public Map<String, Object> call(String name, JsonObject arguments, McpSessionState.Snapshot expected,
+                                    List<McpSharedCases.SharedCase> cases) throws Exception {
         JsonObject definition = definitions.get(name);
         if (definition == null) throw new McpException(McpErrorCode.INVALID_ARGUMENT, "Unknown JPI tool: " + name);
         JsonObject schema = definition.getAsJsonObject("inputSchema");
@@ -53,7 +74,18 @@ public final class McpTools {
         for (var field : schema.getAsJsonArray("required"))
             if (!arguments.has(field.getAsString()))
                 throw new McpException(McpErrorCode.INVALID_ARGUMENT, "Missing argument: " + field.getAsString());
+        if (bridge) {
+            if ("jpi_get_session".equals(name)) return bridgeSession(expected);
+            if (name.equals("jpi_list_shared_cases") || name.equals("jpi_get_case_evidence")
+                    || name.equals("jpi_compare_shared_cases")) return McpSharedCases.read(name, arguments, cases);
+            return facade.diagnostics(name, arguments, expected);
+        }
         return expected == null ? facade.execute(name, arguments) : facade.execute(name, arguments, expected);
+    }
+
+    public static Map<String, Object> bridgeSession(McpSessionState.Snapshot snapshot) {
+        return snapshot.session() == null ? Map.of("connected", false)
+                : Map.of("connected", true, "pid", snapshot.session().target().id(), "sessionId", snapshot.id());
     }
 
     private void add(String name, String description, String required, Object... properties) {
