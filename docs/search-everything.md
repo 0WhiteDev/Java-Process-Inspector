@@ -22,13 +22,15 @@ Mapping and note results work without an attached JVM. They use the current deob
 
 The desktop keeps at most 200 visible results per category. A `+` beside a count means that more matches may exist because the result cap or a scan limit was reached. Counts are observations within the available data, not guarantees about the entire JVM.
 
-Each target scan considers at most 100,000 loaded definitions and reads available bytecode from at most 5,000 classes, with a 64 MiB bytecode budget and a cooperative five-second scan budget. Individual class files are capped at 4 MiB. Classes matching the query and non-bootstrap definitions are prioritized for bytecode analysis. Unavailable bytecode and scan limits are reported in result details. String excerpts are limited to 4,096 characters. Arrays and primitive types are omitted from symbol results.
+Each target query reconciles up to 100,000 loaded definitions and searches symbols from up to 5,000 definitions, with a cooperative five-second budget. Only new or changed entries need bytecode reads, which are capped at 64 MiB per query and 4 MiB per class. Parsed entries are capped at 5,000 definitions and 64 MiB of estimated index memory. An oversized class can have a partial entry. Classes matching the query and non-bootstrap definitions are prioritized for bytecode analysis. Unavailable bytecode and index limits are reported in result details. String excerpts are limited to 4,096 characters. Arrays and primitive types are omitted.
 
-The agent uses captured bytecode or existing class resources. Search does not request retransformation to fill missing bytecode and does not modify target classes. Dynamically loaded definitions can appear on the next refresh when their bytecode is available. Duplicate names in separate classloaders keep separate canonical class IDs, so opening a target result selects its exact definition.
+The agent keeps parsed symbols by exact class definition and SHA-256 of the available bytecode. New definitions are considered on the next query, unloaded definitions are dropped, and successful JPI patches and rollbacks invalidate only the affected entry. If the Java agent sees a transformation whose final bytes it cannot verify, it omits that definition's bytecode results instead of presenting them as current. External transformations not visible to the agent cannot be tracked. Searches do not request retransformation or modify target classes. Duplicate names in separate classloaders remain distinct.
+
+The desktop reuses normalized mapping, note and timeline entries across queries and updates them after edits, new events, clearing, or changing sessions. When a local text budget is reached, affected categories are marked partial. The legacy STDIO MCP tool `jpi_search_symbols` uses the same target index for class, method and field names and JVM descriptors. It does not return literals, workspace notes or timeline data. The local MCP bridge permissions are unchanged.
 
 Typing coalesces pending queries: only one target scan runs at a time and the latest query replaces intermediate requests. Results from an earlier query or session are discarded. An in-flight socket read may finish before the next query can start, but it does not run on Swing's event thread. Changing categories filters the bounded results already received rather than starting another target scan.
 
-The controller and target agent must be from the same JPI build because Search Everything adds a protocol operation. Restart targets still using an older JPI agent before testing a new build.
+Use the controller and target agent from the same JPI build. Restart targets still running an older agent to use the incremental index and the MCP symbol query mode.
 
 ## Verification
 

@@ -65,6 +65,7 @@ Both modes implement newline-delimited UTF-8 JSON-RPC and negotiate MCP 2025-11-
 | --- | --- |
 | `jpi_get_session` | Session metadata, or `connected: false` |
 | `jpi_search_classes` | Loaded definitions with canonical class IDs |
+| `jpi_search_symbols` | Indexed loaded classes, methods and fields by name or JVM descriptor; no literal strings |
 | `jpi_get_class` | Class hierarchy, fields, and method signatures |
 | `jpi_get_method` | Exact method metadata and Code attribute byte length |
 | `jpi_search_constants` | Constant Search results with method-level string users from existing Xrefs |
@@ -137,6 +138,6 @@ Calls are recorded in `~/.jpi/mcp/audit.jsonl`, with timestamp, client name, too
 mvn --batch-mode --no-transfer-progress verify
 ```
 
-Tests exercise initialization, tool discovery, missing sessions, protocol error recovery, output bounds, session changes, argument validation, monitoring flags, and the packaged STDIO entry point. Integration coverage runs all 14 tools against a local fixture JVM and checks all three embedded decompilers.
+Tests exercise initialization, tool discovery, missing sessions, protocol error recovery, output bounds, session changes, argument validation, monitoring flags, and the packaged STDIO entry point. Integration coverage runs the legacy tools against a local fixture JVM and checks all three embedded decompilers.
 
 Protocol references: [STDIO transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports) and [MCP tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools).

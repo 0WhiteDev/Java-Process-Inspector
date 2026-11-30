@@ -5,9 +5,7 @@ import dev.whitedev.jpi.deobfuscation.MappingEntry;
 import dev.whitedev.jpi.exceptions.ExceptionSnapshot;
 import dev.whitedev.jpi.protocol.Operation;
 import dev.whitedev.jpi.ui.timeline.TimelineEvent;
-import dev.whitedev.jpi.ui.timeline.TimelineSource;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -25,28 +23,7 @@ public final class SearchEverythingService {
     }
 
     public static SearchReport local(String query, List<MappingEntry> mappings, List<TimelineEvent> events) {
-        SearchResults results = new SearchResults();
-        for (MappingEntry entry : mappings) {
-            String identity = entry.location() + " " + entry.mappedName() + " " + entry.tags() + " " + entry.color();
-            boolean customized = !entry.mappedName().isEmpty() || !entry.tags().isEmpty() || !entry.color().isEmpty() || !entry.enabled();
-            if (customized && matches(query, identity)) results.add(new SearchHit(SearchCategory.MAPPINGS, entry.key(),
-                    entry.mappedName().isEmpty() ? entry.originalName() : entry.mappedName(), entry.location(),
-                    entry.location() + "\nMapped: " + entry.mappedName() + "\nTags: " + entry.tags() + "\nEnabled: " + entry.enabled(),
-                    "", entry.owner(), entry.originalName(), entry.descriptor(), entry.key()));
-            if (!entry.comment().isBlank() && matches(query, identity + " " + entry.comment()))
-                results.add(new SearchHit(SearchCategory.NOTES, entry.key(), excerpt(entry.comment()), entry.location(),
-                        entry.location() + "\n\n" + entry.comment(), "", entry.owner(), entry.originalName(), entry.descriptor(), entry.key()));
-        }
-        for (TimelineEvent event : events) {
-            if (!matches(query, event.summary() + " " + event.details() + " " + event.thread() + " " + event.subject() + " " + event.value()))
-                continue;
-            String location = Instant.ofEpochMilli(event.timestamp()) + " | " + event.source() + " | " + event.thread();
-            results.add(new SearchHit(SearchCategory.TIMELINE, event.key(), excerpt(event.summary()), location,
-                    location + "\n\n" + event.details(), "", "", "", "", event.key()));
-            if (event.source() == TimelineSource.NETWORK) results.add(new SearchHit(SearchCategory.NETWORK, event.key(),
-                    excerpt(event.summary()), location, location + "\n\n" + event.details(), "", "", "", "", event.key()));
-        }
-        return results.report(List.of("Mappings and notes come from the current workspace. Timeline and network results include already recorded events only."));
+        return WorkspaceSearchIndex.search(query, mappings, events);
     }
 
     public static SearchReport target(InspectorSession session, String query) throws Exception {
@@ -87,8 +64,4 @@ public final class SearchEverythingService {
         return true;
     }
 
-    private static String excerpt(String value) {
-        String line = value.replace('\n', ' ').replace('\r', ' ');
-        return line.length() > 200 ? line.substring(0, 200) + "..." : line;
-    }
 }

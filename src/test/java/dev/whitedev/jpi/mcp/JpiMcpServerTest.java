@@ -28,7 +28,7 @@ class JpiMcpServerTest {
         try (Client client = new Client(directory)) {
             client.initialize();
             JsonObject tools = client.request(2, "tools/list", Map.of()).getAsJsonObject("result");
-            assertEquals(14, tools.getAsJsonArray("tools").size());
+            assertEquals(15, tools.getAsJsonArray("tools").size());
             for (var tool : tools.getAsJsonArray("tools")) {
                 var definition = tool.getAsJsonObject();
                 assertTrue(definition.getAsJsonObject("annotations").get("readOnlyHint").getAsBoolean());

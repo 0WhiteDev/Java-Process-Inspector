@@ -41,7 +41,7 @@ class McpIntegrationIT {
             output.write(McpJson.GSON.toJson(Map.of("jsonrpc", "2.0", "id", 2, "method", "tools/list")) + "\n");
             output.flush();
             var listed = McpJson.GSON.fromJson(input.readLine(), JsonObject.class);
-            assertEquals(14, listed.getAsJsonObject("result").getAsJsonArray("tools").size());
+            assertEquals(15, listed.getAsJsonObject("result").getAsJsonArray("tools").size());
             output.close();
             assertTrue(server.waitFor(5, TimeUnit.SECONDS));
             assertEquals(0, server.exitValue(), new String(server.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
@@ -84,6 +84,8 @@ class McpIntegrationIT {
                 var context = (Map<?, ?>) search.get("context");
                 assertTrue(context.get("targetFingerprint").toString().startsWith("JPI-"));
                 assertEquals(AttachTarget.class.getName(), call(tools, "jpi_get_class", Map.of("classId", id)).get("name"));
+                var symbols = (List<?>) call(tools, "jpi_search_symbols", Map.of("query", "runtimeValue")).get("results");
+                assertTrue(symbols.stream().anyMatch(value -> ((Map<?, ?>) value).get("classId").equals(id)));
                 Map<String, Object> method = Map.of("classId", id, "methodName", "branchValue", "descriptor", "(I)I");
                 var details = call(tools, "jpi_get_method", method);
                 assertTrue(((Number) details.get("bytecodeSize")).intValue() > 0);

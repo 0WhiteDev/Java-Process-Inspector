@@ -6,6 +6,7 @@ import dev.whitedev.jpi.exceptions.ExceptionSnapshot;
 import dev.whitedev.jpi.protocol.Operation;
 import dev.whitedev.jpi.search.SearchCategory;
 import dev.whitedev.jpi.search.SearchEverythingService;
+import dev.whitedev.jpi.search.WorkspaceSearchIndex;
 import dev.whitedev.jpi.search.SearchHit;
 import dev.whitedev.jpi.search.SearchReport;
 import dev.whitedev.jpi.ui.Async;
@@ -50,8 +51,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class SearchEverythingPanel extends JPanel implements SessionAware, AutoCloseable {
-    private final DeobfuscationWorkspace workspace;
-    private final RuntimeTimelineStore timeline;
+    private final WorkspaceSearchIndex localIndex;
     private final Supplier<ExceptionSnapshot> exceptionSnapshot;
     private final Consumer<SearchHit> navigation;
     private final JTextField query = new JTextField();
@@ -80,8 +80,7 @@ public final class SearchEverythingPanel extends JPanel implements SessionAware,
     public SearchEverythingPanel(DeobfuscationWorkspace workspace, RuntimeTimelineStore timeline,
                                  Supplier<ExceptionSnapshot> exceptionSnapshot, Consumer<SearchHit> navigation) {
         super(new BorderLayout(0, 12));
-        this.workspace = workspace;
-        this.timeline = timeline;
+        this.localIndex = new WorkspaceSearchIndex(workspace, timeline);
         this.exceptionSnapshot = exceptionSnapshot;
         this.navigation = navigation;
         setOpaque(false);
@@ -224,7 +223,7 @@ public final class SearchEverythingPanel extends JPanel implements SessionAware,
         render(SearchReport.empty(), "Searching workspace and recorded activity...", current != null);
         ExceptionSnapshot cachedExceptions = exceptionSnapshot.get();
         Async.run(() -> {
-            SearchReport local = SearchEverythingService.local(text, workspace.entries(), timeline.events());
+            SearchReport local = localIndex.search(text);
             SearchReport cached = local.merge(SearchEverythingService.exceptions(text, cachedExceptions));
             SwingUtilities.invokeLater(() -> {
                 if (current == session && epoch == generation && !closed)

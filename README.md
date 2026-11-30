@@ -39,7 +39,7 @@ The controller stays outside the inspected JVM. A small agent uses the Java Inst
 
 ### Search Everything
 
-Press **Ctrl+Shift+F** or open **Search Everything** in the sidebar to search classes, methods, fields, literal strings, mappings, timeline events, workspace notes, recorded network events, and existing exceptions from one view. Results preserve classloader-specific IDs and open the corresponding analysis view. Searches run in the background with per-category limits and report partial coverage. See the [Search Everything guide](docs/search-everything.md) for navigation and scan limits.
+Press **Ctrl+Shift+F** or open **Search Everything** in the sidebar to search classes, methods, fields, literal strings, mappings, timeline events, workspace notes, recorded network events, and existing exceptions from one view. The incremental index reuses unchanged symbols across queries and preserves exact class definition IDs. Searches run in the background with per-category limits and report partial coverage. See the [Search Everything guide](docs/search-everything.md) for navigation and index limits.
 
 ### Command palette and keyboard workflow
 

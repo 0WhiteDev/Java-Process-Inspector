@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 final class ClassRegistry implements ClassFileTransformer {
 
@@ -18,7 +19,9 @@ final class ClassRegistry implements ClassFileTransformer {
 
     private final LinkedHashMap<String, CapturedClass> captured = new LinkedHashMap<>();
     private final ArrayDeque<ClassEvent> events = new ArrayDeque<>();
+    private final Map<Class<?>, Boolean> changedDefinitions = new WeakHashMap<>();
     private long capturedBytes;
+    private long searchRevision;
 
     @Override
     public byte[] transform(ClassLoader loader, String internalName, Class<?> classBeingRedefined,
@@ -27,8 +30,7 @@ final class ClassRegistry implements ClassFileTransformer {
                 ? classBeingRedefined == null ? "<anonymous>" : classBeingRedefined.getName()
                 : internalName.replace('/', '.');
         String key = key(binaryName, loader);
-        boolean redefinition = classBeingRedefined != null;
-        record(key, binaryName, loaderLabel(loader), classfileBuffer, redefinition);
+        record(key, binaryName, loaderLabel(loader), classfileBuffer, classBeingRedefined);
         return null;
     }
 
@@ -55,7 +57,8 @@ final class ClassRegistry implements ClassFileTransformer {
         String key = keyFor(type);
         if (captured.containsKey(key)) return;
         byte[] copy = bytecode.clone();
-        captured.put(key, new CapturedClass(key, type.getName(), loaderLabel(type.getClassLoader()), copy, System.currentTimeMillis()));
+        captured.put(key, new CapturedClass(key, type.getName(), loaderLabel(type.getClassLoader()), copy,
+                System.currentTimeMillis(), changedDefinitions.containsKey(type) ? -1 : ++searchRevision));
         capturedBytes += copy.length;
         evictIfNeeded();
     }
@@ -67,9 +70,21 @@ final class ClassRegistry implements ClassFileTransformer {
             capturedBytes -= value.storageSize();
             value.bytecode = Arrays.equals(value.originalBytecode, bytecode)
                     ? value.originalBytecode : bytecode.clone();
+            value.searchRevision = ++searchRevision;
             capturedBytes += value.storageSize();
             evictIfNeeded();
         }
+    }
+
+    synchronized long searchRevision(Class<?> type) {
+        CapturedClass value = captured.get(keyFor(type));
+        return value != null ? value.searchRevision : changedDefinitions.containsKey(type) ? -1 : 0;
+    }
+
+    synchronized byte[] searchBytes(Class<?> type) {
+        CapturedClass value = captured.get(keyFor(type));
+        return value == null || value.searchRevision < 0 || value.bytecode.length > 4 * 1024 * 1024
+                ? null : value.bytecode.clone();
     }
 
     synchronized String events() {
@@ -90,15 +105,20 @@ final class ClassRegistry implements ClassFileTransformer {
     }
 
     private synchronized void record(String key, String binaryName, String loader, byte[] bytecode,
-                                     boolean redefinition) {
-        if (!captured.containsKey(key)) {
+                                     Class<?> redefined) {
+        CapturedClass previous = captured.get(key);
+        if (previous == null) {
             byte[] copy = bytecode.clone();
-            captured.put(key, new CapturedClass(key, binaryName, loader, copy, System.currentTimeMillis()));
+            captured.put(key, new CapturedClass(key, binaryName, loader, copy, System.currentTimeMillis(),
+                    redefined == null ? ++searchRevision : -1));
             capturedBytes += copy.length;
-            evictIfNeeded();
+        } else if (redefined != null) {
+            previous.searchRevision = -1;
         }
+        if (redefined != null) changedDefinitions.put(redefined, Boolean.TRUE);
+        evictIfNeeded();
         events.addLast(new ClassEvent(System.currentTimeMillis(), binaryName, loader,
-                bytecode.length, redefinition));
+                bytecode.length, redefined != null));
         while (events.size() > MAX_EVENTS) events.removeFirst();
     }
 
@@ -130,14 +150,16 @@ final class ClassRegistry implements ClassFileTransformer {
         final String loader;
         final byte[] originalBytecode;
         byte[] bytecode;
+        long searchRevision;
         final long capturedAt;
 
-        CapturedClass(String key, String className, String loader, byte[] bytecode, long capturedAt) {
+        CapturedClass(String key, String className, String loader, byte[] bytecode, long capturedAt, long searchRevision) {
             this.key = key;
             this.className = className;
             this.loader = loader;
             this.originalBytecode = bytecode;
             this.bytecode = bytecode;
+            this.searchRevision = searchRevision;
             this.capturedAt = capturedAt;
         }
 

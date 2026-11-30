@@ -30,4 +30,9 @@ final class SearchResults {
     SearchReport report(List<String> notices) {
         return new SearchReport(hits, counts, notices);
     }
+
+    void markPartial(SearchCategory category) {
+        SearchReport.Count count = counts.getOrDefault(category, new SearchReport.Count(0, false));
+        counts.put(category, new SearchReport.Count(count.matches(), true));
+    }
 }

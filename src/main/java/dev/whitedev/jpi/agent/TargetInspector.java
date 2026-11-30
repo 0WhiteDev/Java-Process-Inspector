@@ -71,6 +71,7 @@ final class TargetInspector {
     private final ThreadAnalyzer threadAnalyzer;
     private final HeapObjectInspector heapInspector;
     private final ClassLoaderExplorer classLoaderExplorer = new ClassLoaderExplorer();
+    private final TargetSearch searchIndex = new TargetSearch();
     private final Map<String, WeakReference<Class<?>>> classIndex = new ConcurrentHashMap<>();
 
     TargetInspector(RuntimeAccess instrumentation, ClassRegistry registry) {
@@ -929,7 +930,7 @@ final class TargetInspector {
     }
 
     String searchEverything(String query) throws IOException {
-        return TargetSearch.search(instrumentation.getAllLoadedClasses(), query, new TargetSearch.Source() {
+        return searchIndex.query(instrumentation.getAllLoadedClasses(), query, new TargetSearch.Source() {
             @Override
             public String identifier(Class<?> type) {
                 return index(type);
@@ -942,9 +943,32 @@ final class TargetInspector {
 
             @Override
             public byte[] bytes(Class<?> type) {
-                return availableBytes(type);
+                long revision = revision(type);
+                return revision == 0 ? searchResourceBytes(type) : coordinator.searchBytes(type);
+            }
+
+            @Override
+            public long revision(Class<?> type) {
+                return coordinator.searchRevision(type);
             }
         });
+    }
+
+    private static byte[] searchResourceBytes(Class<?> type) {
+        String resource = "/" + type.getName().replace('.', '/') + ".class";
+        try (InputStream input = type.getResourceAsStream(resource)) {
+            if (input == null) return null;
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (output.size() + count > 4 * 1024 * 1024) return null;
+                output.write(buffer, 0, count);
+            }
+            return output.toByteArray();
+        } catch (IOException | RuntimeException error) {
+            return null;
+        }
     }
 
     private String index(Class<?> type) {

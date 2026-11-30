@@ -8,11 +8,58 @@ import org.objectweb.asm.Opcodes;
 
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class TargetSearchTest {
+    @Test
+    void reusesUnchangedDefinitionsAndUpdatesOnlyChangedOrNewEntries() throws Exception {
+        byte[] old = fixture(1);
+        byte[] replacement = fixture(1, "/api/updated/");
+        Class<?> first = new Loader().define(old);
+        Class<?> second = new Loader().define(old);
+        Class<?> added = new Loader().define(old);
+        Map<Class<?>, Integer> reads = new HashMap<>();
+        Map<Class<?>, byte[]> definitions = new HashMap<>();
+        TargetSearch.Source source = new TargetSearch.Source() {
+            @Override
+            public String identifier(Class<?> type) {
+                return "c:" + System.identityHashCode(type);
+            }
+
+            @Override
+            public String loader(Class<?> type) {
+                return identifier(type);
+            }
+
+            @Override
+            public long revision(Class<?> type) {
+                return definitions.containsKey(type) ? 1 : 0;
+            }
+
+            @Override
+            public byte[] bytes(Class<?> type) {
+                reads.merge(type, 1, Integer::sum);
+                return definitions.getOrDefault(type, old);
+            }
+        };
+        TargetSearch index = new TargetSearch();
+        Class<?>[] initial = {first, second};
+        assertEquals(2, TargetSearchResults.parse(index.query(initial, "/api/auth", source)).hits().size());
+        assertTrue(index.query(initial, "auth", source).contains("STRINGS"));
+        assertEquals(Map.of(first, 1, second, 1), reads);
+        definitions.put(first, replacement);
+        assertEquals(1, TargetSearchResults.parse(index.query(initial, "/api/auth", source)).hits().size());
+        assertEquals(1, TargetSearchResults.parse(index.query(initial, "/api/updated", source)).hits().size());
+        assertTrue(TargetSearchResults.parse(index.query(initial, "symbols\n/api/updated", source)).hits().isEmpty());
+        assertEquals(Map.of(first, 2, second, 1), reads);
+        assertEquals(1, TargetSearchResults.parse(index.query(new Class<?>[]{first, added}, "/api/auth", source)).hits().size());
+        assertEquals(Map.of(first, 2, second, 1, added, 1), reads);
+    }
+
     @Test
     void findsSymbolsAndLiteralStringsWithoutMergingClassloaderDefinitions() throws Exception {
         byte[] bytes = fixture(1);
@@ -65,13 +112,17 @@ class TargetSearchTest {
     }
 
     private static byte[] fixture(int methods) {
+        return fixture(methods, "/api/auth/");
+    }
+
+    private static byte[] fixture(int methods, String prefix) {
         ClassWriter writer = new ClassWriter(0);
         writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "demo/AuthService", null, "java/lang/Object", null);
         writer.visitField(Opcodes.ACC_PUBLIC, "authToken", "Ljava/lang/String;", null, null).visitEnd();
         for (int i = 0; i < methods; i++) {
             var method = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "authenticate" + i, "()Ljava/lang/String;", null, null);
             method.visitCode();
-            method.visitLdcInsn("/api/auth/" + i);
+            method.visitLdcInsn(prefix + i);
             method.visitInsn(Opcodes.ARETURN);
             method.visitMaxs(1, 0);
             method.visitEnd();

@@ -29,6 +29,7 @@ public final class McpTools {
         this.bridge = bridge;
         add("jpi_get_session", "Read the current JPI session. Returns connected=false when no target is attached.", "");
         add("jpi_search_classes", "Search loaded class definitions. Use returned classloader-specific classId values for subsequent calls.", "query", string(1, 512), "limit", integer(50, 1, 500));
+        add("jpi_search_symbols", "Search the shared loaded class, method, and field index by name or descriptor.", "query", string(2, 200));
         add("jpi_get_class", "Read class metadata, methods and fields for an exact canonical definition.", "classId", id());
         add("jpi_get_method", "Read metadata for a method selected by exact JVM descriptor.", "classId,methodName,descriptor", id(), method(), descriptor());
         add("jpi_search_constants", "Use JPI Constant Search for constant-pool UTF8 matches. These are not necessarily string literals.", "query", string(2, 200), "limit", integer(100, 1, 500));

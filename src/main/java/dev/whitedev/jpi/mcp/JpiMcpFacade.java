@@ -10,6 +10,7 @@ import dev.whitedev.jpi.investigation.assistant.InvestigationAssistant;
 import dev.whitedev.jpi.loader.ClassLoaderSnapshot;
 import dev.whitedev.jpi.mcp.dto.ClassSummary;
 import dev.whitedev.jpi.protocol.Operation;
+import dev.whitedev.jpi.search.TargetSearchResults;
 import dev.whitedev.jpi.threads.ThreadAnalysisSnapshot;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -34,7 +35,8 @@ public final class JpiMcpFacade {
     private static final Set<Operation> READS = EnumSet.of(Operation.SESSION_INFO, Operation.CLASSES,
             Operation.CLASS_BYTES, Operation.CONSTANT_SEARCH, Operation.METHOD_XREFS, Operation.XREF_SEARCH,
             Operation.CFG_ANALYZE, Operation.THREAD_SNAPSHOT, Operation.EXCEPTION_SNAPSHOT,
-            Operation.TARGET_FINGERPRINT, Operation.TRACE_HISTORY, Operation.CLASSLOADER_SNAPSHOT);
+            Operation.TARGET_FINGERPRINT, Operation.TRACE_HISTORY, Operation.CLASSLOADER_SNAPSHOT,
+            Operation.SEARCH_EVERYTHING);
     private final McpSessionState state;
     private final DecompilerService decompiler = new DecompilerService();
 
@@ -65,6 +67,7 @@ public final class JpiMcpFacade {
             case "jpi_get_session" -> scope.session();
             case "jpi_search_classes" ->
                     scope.searchClasses(text(arguments, "query", 1, 512), integer(arguments, "limit", 50, 1, 500));
+            case "jpi_search_symbols" -> scope.searchSymbols(text(arguments, "query", 2, 200));
             case "jpi_get_class" -> scope.getClass(classId(arguments));
             case "jpi_get_method" -> scope.getMethod(classId(arguments), member(arguments), descriptor(arguments));
             case "jpi_search_constants" ->
@@ -131,7 +134,8 @@ public final class JpiMcpFacade {
             if (!READS.contains(operation) || diagnostics
                     && operation != Operation.THREAD_SNAPSHOT && operation != Operation.EXCEPTION_SNAPSHOT)
                 throw new McpException(McpErrorCode.INVALID_ARGUMENT, "Operation is not available through MCP.");
-            if (!diagnostics && operation != Operation.SESSION_INFO && operation != Operation.TARGET_FINGERPRINT)
+            if (!diagnostics && operation != Operation.SESSION_INFO && operation != Operation.TARGET_FINGERPRINT
+                    && operation != Operation.SEARCH_EVERYTHING)
                 captureFingerprint();
             try {
                 byte[] value = snapshot.session().request(operation, payload);
@@ -224,6 +228,18 @@ public final class JpiMcpFacade {
                     matches.add(type);
                 }
             return Map.of("query", query, "matches", matches, "truncated", truncated);
+        }
+
+        private Map<String, Object> searchSymbols(String query) throws Exception {
+            if (query.indexOf('\n') >= 0 || query.indexOf('\r') >= 0 || query.indexOf('\0') >= 0)
+                throw new McpException(McpErrorCode.INVALID_ARGUMENT, "Enter a symbol query on one line.");
+            var report = TargetSearchResults.parse(read(Operation.SEARCH_EVERYTHING, "symbols\n" + query));
+            return Map.of("results", report.hits().stream().filter(hit -> switch (hit.category()) {
+                        case CLASSES, METHODS, FIELDS -> true;
+                        default -> false;
+                    }).map(hit -> Map.of("category", hit.category().name(), "classId", hit.classId(),
+                            "owner", hit.className(), "member", hit.member(), "descriptor", hit.descriptor())).toList(),
+                    "counts", report.counts(), "notices", report.notices());
         }
 
         private Map<String, Object> getClass(String id) throws Exception {

@@ -17,6 +17,7 @@ public final class RuntimeTimelineStore {
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<TimelineEvent>> eventListeners = new CopyOnWriteArrayList<>();
     private String sessionId = "";
+    private long revision;
 
     public RuntimeTimelineStore() {
         this(DEFAULT_LIMIT);
@@ -33,6 +34,7 @@ public final class RuntimeTimelineStore {
             if (this.sessionId.equals(next)) return;
             this.sessionId = next;
             events.clear();
+            revision++;
         }
         notifyListeners();
     }
@@ -43,6 +45,7 @@ public final class RuntimeTimelineStore {
             changed = !events.containsKey(event.key());
             if (changed) {
                 events.put(event.key(), event);
+                revision++;
                 while (events.size() > limit) events.remove(events.keySet().iterator().next());
             }
         }
@@ -55,6 +58,7 @@ public final class RuntimeTimelineStore {
     public void clear() {
         synchronized (this) {
             events.clear();
+            revision++;
         }
         notifyListeners();
     }
@@ -98,6 +102,10 @@ public final class RuntimeTimelineStore {
         List<TimelineEvent> ordered = new ArrayList<>(events.values());
         ordered.sort(Comparator.comparingLong(TimelineEvent::timestamp).thenComparing(TimelineEvent::key));
         return List.copyOf(ordered);
+    }
+
+    public synchronized long revision() {
+        return revision;
     }
 
     public void addListener(Runnable listener) {

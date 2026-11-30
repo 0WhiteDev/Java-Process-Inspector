@@ -2,8 +2,10 @@ package dev.whitedev.jpi.search;
 
 import dev.whitedev.jpi.deobfuscation.MappingEntry;
 import dev.whitedev.jpi.deobfuscation.MappingKind;
+import dev.whitedev.jpi.deobfuscation.DeobfuscationWorkspace;
 import dev.whitedev.jpi.exceptions.ExceptionSnapshot;
 import dev.whitedev.jpi.ui.timeline.TimelineEvent;
+import dev.whitedev.jpi.ui.timeline.RuntimeTimelineStore;
 import dev.whitedev.jpi.ui.timeline.TimelineSource;
 import org.junit.jupiter.api.Test;
 
@@ -13,6 +15,32 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SearchEverythingServiceTest {
+    @Test
+    void refreshesWorkspaceChangesAndDropsPreviousTimelineEntries() {
+        var workspace = new DeobfuscationWorkspace();
+        var timeline = new RuntimeTimelineStore();
+        var index = new WorkspaceSearchIndex(workspace, timeline);
+        var mapping = new MappingEntry(MappingKind.METHOD, "demo.Sample", "run", "()V", -1, 0);
+        mapping.setMappedName("firstAlias");
+        workspace.update(mapping);
+        timeline.beginSession("first");
+        timeline.publish(new TimelineEvent("reused", 1, TimelineSource.NETWORK, "", "", "", "firstEvent", ""));
+        assertEquals(1, index.search("firstAlias").hits().size());
+        assertEquals(2, index.search("firstEvent").hits().size());
+
+        mapping.setMappedName("secondAlias");
+        workspace.update(mapping);
+        timeline.beginSession("second");
+        timeline.publish(new TimelineEvent("reused", 1, TimelineSource.NETWORK, "", "", "", "secondEvent", ""));
+        assertTrue(index.search("firstAlias").hits().isEmpty());
+        assertTrue(index.search("firstEvent").hits().isEmpty());
+        assertEquals(1, index.search("secondAlias").hits().size());
+        assertEquals(2, index.search("secondEvent").hits().size());
+        workspace.remove(List.of(mapping));
+        timeline.clear();
+        assertTrue(index.search("second").hits().isEmpty());
+    }
+
     @Test
     void combinesWorkspaceAnnotationsRecordedNetworkActivityAndExistingExceptions() {
         MappingEntry mapping = new MappingEntry(MappingKind.METHOD, "a.b", "a", "()V", -1, 0);

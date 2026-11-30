@@ -18,6 +18,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ClassTransformationCoordinatorTest {
     @Test
+    void searchDoesNotPublishUnverifiedTransformationBytes() throws Exception {
+        ClassRegistry registry = new ClassRegistry();
+        Class<?> type = Fixture.class;
+        byte[] base = {1, 2};
+        byte[] candidate = {3, 4};
+        registry.captureIfAbsent(type, base);
+        long initial = registry.searchRevision(type);
+        assertArrayEquals(base, registry.searchBytes(type));
+        registry.transform(type.getClassLoader(), type.getName().replace('.', '/'), type, null, candidate);
+        assertEquals(-1, registry.searchRevision(type));
+        assertNull(registry.searchBytes(type));
+        assertArrayEquals(base, registry.bytecodeFor(type));
+        registry.recordApplied(type, candidate);
+        assertNotEquals(initial, registry.searchRevision(type));
+        assertArrayEquals(candidate, registry.searchBytes(type));
+    }
+
+    @Test
     void failedRedefinitionLeavesPreviousLayersAndLastRemovalSubmitsExactBase() throws Exception {
         Class<?> target = Fixture.class;
         byte[] original;

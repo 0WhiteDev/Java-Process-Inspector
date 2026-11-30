@@ -15,6 +15,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class DeobfuscationWorkspace {
     private String targetFingerprint = "";
+    private long revision;
+
+    public synchronized long revision() {
+        return revision;
+    }
 
     public synchronized String targetFingerprint() {
         return targetFingerprint;
@@ -323,6 +328,7 @@ public final class DeobfuscationWorkspace {
     }
 
     private void changed() {
+        revision++;
         for (Runnable listener : listeners) listener.run();
     }
 

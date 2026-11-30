@@ -38,6 +38,14 @@ public final class ClassTransformationCoordinator {
         return definition == null ? registry.bytecodeFor(type) : definition.base.clone();
     }
 
+    synchronized long searchRevision(Class<?> type) {
+        return registry.searchRevision(type);
+    }
+
+    synchronized byte[] searchBytes(Class<?> type) {
+        return registry.searchBytes(type);
+    }
+
     synchronized byte[] captureBytecode(Class<?> type) throws Exception {
         byte[] captured = bytecodeFor(type);
         if (captured != null) return captured;
@@ -48,7 +56,9 @@ public final class ClassTransformationCoordinator {
         }
         if (runtime.isRetransformClassesSupported() && runtime.isModifiableClass(type)) {
             runtime.retransformClasses(type);
-            return registry.bytecodeFor(type);
+            byte[] bytes = registry.bytecodeFor(type);
+            if (bytes != null) registry.recordApplied(type, bytes);
+            return bytes;
         }
         return null;
     }
