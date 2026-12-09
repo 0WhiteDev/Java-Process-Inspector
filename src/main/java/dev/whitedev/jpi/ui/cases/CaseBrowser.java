@@ -1,5 +1,6 @@
 package dev.whitedev.jpi.ui.cases;
 
+import dev.whitedev.jpi.analysis.dataflow.FlowResult;
 import dev.whitedev.jpi.cases.CaseAnalysis;
 import dev.whitedev.jpi.cases.CaseAnalysis.Method;
 import dev.whitedev.jpi.cases.CaseArchive;
@@ -13,8 +14,10 @@ import dev.whitedev.jpi.search.SearchHit;
 import dev.whitedev.jpi.ui.Async;
 import dev.whitedev.jpi.ui.Ui;
 import dev.whitedev.jpi.ui.analysis.OfflineCfg;
+import dev.whitedev.jpi.ui.analysis.DataFlowView;
 import dev.whitedev.jpi.ui.callgraph.CallGraphHeatmapPanel;
 import dev.whitedev.jpi.ui.evidence.EvidenceGraphPanel;
+import dev.whitedev.jpi.ui.layout.WrappingFlowLayout;
 
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListCellRenderer;
@@ -38,6 +41,7 @@ import javax.swing.text.DocumentFilter;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -69,6 +73,7 @@ final class CaseBrowser extends JPanel {
     private final JButton decompile = Ui.secondaryButton("Decompile");
     private final JButton xrefs = Ui.secondaryButton("Xrefs");
     private final JButton cfg = Ui.secondaryButton("CFG");
+    private final JButton dataFlow = Ui.secondaryButton("Data Flow");
     private final JButton bookmark = Ui.secondaryButton("Bookmark selection");
     private final JButton pin = Ui.secondaryButton("Save analysis in case");
     private final List<Evidence> pinned = new ArrayList<>();
@@ -85,7 +90,8 @@ final class CaseBrowser extends JPanel {
 
     CaseBrowser() {
         super(new BorderLayout());
-        JPanel toolbar = buttons(methods, decompile, xrefs, cfg, bookmark, pin);
+        JPanel toolbar = buttons(methods, decompile, xrefs, cfg, dataFlow, bookmark, pin);
+        toolbar.setLayout(new WrappingFlowLayout(FlowLayout.LEADING, 6, 2));
         JPanel inspectedClass = new JPanel(new BorderLayout(0, 8));
         inspectedClass.add(toolbar, BorderLayout.NORTH);
         inspectedClass.add(analysis, BorderLayout.CENTER);
@@ -107,6 +113,7 @@ final class CaseBrowser extends JPanel {
         decompile.addActionListener(event -> analyze("Source"));
         xrefs.addActionListener(event -> analyze("Xrefs"));
         cfg.addActionListener(event -> analyze("CFG"));
+        dataFlow.addActionListener(event -> analyze("Data Flow"));
         bookmark.addActionListener(event -> addBookmark());
         pin.addActionListener(event -> {
             if (displayedAnalysis != null) addEvidence(displayedAnalysis);
@@ -336,15 +343,24 @@ final class CaseBrowser extends JPanel {
         displayedAnalysis = null;
         updateActions();
         Async.run(() -> switch (kind) {
-            case "Source" -> new Analysis(decompiler.decompile("SavedClass", bytes), null);
-            case "Xrefs" -> new Analysis(CaseAnalysis.xrefs(snapshot, definition, method), null);
+            case "Source" -> new Analysis(decompiler.decompile("SavedClass", bytes), null, null);
+            case "Xrefs" -> new Analysis(CaseAnalysis.xrefs(snapshot, definition, method), null, null);
+            case "Data Flow" -> dataFlow(snapshot, definition, method);
             default -> {
                 OfflineCfg graph = OfflineCfg.analyze(bytes, method.name(), method.descriptor());
-                yield new Analysis(graph.report(), graph);
+                yield new Analysis(graph.report(), graph, null);
             }
         }, result -> {
             if (request != analysisRequest || !Objects.equals(method, methods.getSelectedItem())) {
                 if (request == analysisRequest) finishAnalysis();
+                return;
+            }
+            if (result.flow() != null) {
+                displayedAnalysis = new Evidence(kind, definition.name() + "." + method, definition.id(),
+                        method.name(), method.descriptor(), result.text());
+                setAnalysis(new DataFlowView(result.flow().graph(), definition.name() + "." + method + " | " + definition.id(),
+                        result.flow().observations()));
+                finishAnalysis();
                 return;
             }
             displayedAnalysis = new Evidence(kind, definition.name() + (method == null ? "" : "." + method),
@@ -366,6 +382,11 @@ final class CaseBrowser extends JPanel {
     private void finishAnalysis() {
         analyzing = false;
         updateActions();
+    }
+
+    private static Analysis dataFlow(InvestigationCase snapshot, Definition definition, Method method) throws IOException {
+        FlowResult result = FlowResult.offline(snapshot, definition, method.name(), method.descriptor());
+        return new Analysis(result.summary(), null, result);
     }
 
     private void search() {
@@ -464,6 +485,7 @@ final class CaseBrowser extends JPanel {
         decompile.setEnabled(available && !analyzing);
         xrefs.setEnabled(available && !analyzing && methods.getSelectedItem() != null);
         cfg.setEnabled(xrefs.isEnabled());
+        dataFlow.setEnabled(xrefs.isEnabled());
         bookmark.setEnabled(available);
         pin.setEnabled(displayedAnalysis != null && !analyzing);
     }
@@ -515,6 +537,6 @@ final class CaseBrowser extends JPanel {
     private record TimedObservation(long timestamp, Observation observation) {
     }
 
-    private record Analysis(String text, OfflineCfg cfg) {
+    private record Analysis(String text, OfflineCfg cfg, FlowResult flow) {
     }
 }

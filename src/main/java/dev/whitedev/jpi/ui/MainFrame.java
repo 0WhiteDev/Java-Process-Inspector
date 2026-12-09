@@ -199,6 +199,7 @@ public final class MainFrame extends JFrame {
         cfg.setDebuggerIntegration(debugger, () -> selectView("Debugger"));
         tracer.setDebuggerIntegration(debugger, () -> selectView("Debugger"));
         investigation.setDebuggerIntegration(debugger, () -> selectView("Debugger"));
+        investigation.setDataFlowTimeline(timelineStore);
         debugger.setTracerIntegration((owner, method, descriptor) -> {
             tracer.selectTarget(owner, owner, method, descriptor);
             selectView("Live tracer");

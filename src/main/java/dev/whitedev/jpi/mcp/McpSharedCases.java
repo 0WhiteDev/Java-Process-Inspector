@@ -23,9 +23,12 @@ public final class McpSharedCases {
         for (Path path : paths) {
             var data = CaseArchive.open(path);
             Graph graph = data.evidenceGraph() == null ? EvidenceGraphBuilder.saved(data) : data.evidenceGraph();
+            var dataFlow = data.evidence().stream().filter(item -> item.kind().equals("Data Flow")).limit(16)
+                    .map(item -> new DataFlowReport(McpJson.bounded(item.title(), 300), item.classId(), item.method(),
+                            item.descriptor(), McpJson.bounded(item.text(), 12_000))).toList();
             result.add(new SharedCase(McpJson.bounded(data.manifest().title(), 200),
                     data.manifest().startedAt(), data.manifest().endedAt(), data.catalog().size(),
-                    data.timeline().size(), data.traces().size(), graph));
+                    data.timeline().size(), data.traces().size(), graph, dataFlow));
         }
         return List.copyOf(result);
     }
@@ -60,7 +63,8 @@ public final class McpSharedCases {
                 yield switch (section) {
                     case "nodes" -> page(graph.nodes(), offset, limit, graph.partial());
                     case "edges" -> page(graph.edges(), offset, limit, graph.partial());
-                    default -> throw invalid("section must be nodes or edges.");
+                    case "dataflow" -> page(cases.get(slot - 1).dataFlow(), offset, limit, graph.partial());
+                    default -> throw invalid("section must be nodes, edges or dataflow.");
                 };
             }
             case "jpi_compare_shared_cases" -> {
@@ -100,6 +104,7 @@ public final class McpSharedCases {
         result.put("nodes", value.graph().nodes().size());
         result.put("edgeCounts", edgeCounts(value));
         result.put("partial", value.graph().partial());
+        result.put("dataFlowReports", value.dataFlow().size());
         return result;
     }
 
@@ -131,6 +136,12 @@ public final class McpSharedCases {
     }
 
     public record SharedCase(String title, long startedAt, long endedAt, int definitions, int timelineEvents,
-                             int traces, Graph graph) {
+                             int traces, Graph graph, List<DataFlowReport> dataFlow) {
+        public SharedCase {
+            dataFlow = List.copyOf(dataFlow);
+        }
+    }
+
+    public record DataFlowReport(String title, String definitionId, String method, String descriptor, String text) {
     }
 }

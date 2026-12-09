@@ -1,5 +1,6 @@
 package dev.whitedev.jpi.cases;
 
+import dev.whitedev.jpi.analysis.dataflow.BytecodeDataFlowAnalyzer;
 import dev.whitedev.jpi.cases.InvestigationCase.Bookmark;
 import dev.whitedev.jpi.cases.InvestigationCase.Definition;
 import dev.whitedev.jpi.cases.InvestigationCase.Evidence;
@@ -95,6 +96,10 @@ class CaseArchiveTest {
         assertEquals(Set.of(first.id(), second.id()), CaseAnalysis.search(opened, "portable-marker").hits().stream()
                 .filter(hit -> hit.category() == SearchCategory.STRINGS).map(hit -> hit.classId()).collect(Collectors.toSet()));
         var method = new CaseAnalysis.Method("marker", "()Ljava/lang/String;");
+        var dataFlow = BytecodeDataFlowAnalyzer.analyze(opened.bytecode().get(second.id()), method.name(), method.descriptor());
+        int result = dataFlow.sites().size() - 1;
+        assertTrue(dataFlow.backward(result).stream().anyMatch(index ->
+                dataFlow.sites().get(index).label().contains("portable-marker")));
         assertTrue(CaseAnalysis.methods(bytes).contains(method));
         assertTrue(CaseAnalysis.xrefs(opened, second, method).contains("trim"));
         assertTrue(OfflineCfg.analyze(bytes, method.name(), method.descriptor()).report().contains("Complexity:"));

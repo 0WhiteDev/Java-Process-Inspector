@@ -1,5 +1,7 @@
 package dev.whitedev.jpi.ui.analysis;
 
+import dev.whitedev.jpi.ui.timeline.RuntimeTimelineStore;
+import dev.whitedev.jpi.ui.layout.WrappingFlowLayout;
 import dev.whitedev.jpi.attach.InspectorSession;
 import dev.whitedev.jpi.deobfuscation.DeobfuscationWorkspace;
 import dev.whitedev.jpi.investigation.InvestigationAnalyzer;
@@ -98,6 +100,8 @@ public final class InvestigationPanel extends JPanel implements SessionAware {
     private final JButton tracer = Ui.secondaryButton("Prepare tracer");
 
     private final JButton cfg = Ui.secondaryButton("Open CFG");
+    private final JButton dataFlow = Ui.secondaryButton("Data Flow");
+    private RuntimeTimelineStore flowTimeline;
 
     private final JButton debuggerButton = Ui.secondaryButton("Debug breakpoint");
 
@@ -637,7 +641,7 @@ public final class InvestigationPanel extends JPanel implements SessionAware {
     }
 
     private JPanel entryActions() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel panel = new JPanel(new WrappingFlowLayout(FlowLayout.RIGHT, 8, 2));
         panel.setOpaque(false);
         analyzeSelected.addActionListener(event -> analyzeSelected());
         traceBranches.addActionListener(event -> startBranchTrace());
@@ -645,6 +649,7 @@ public final class InvestigationPanel extends JPanel implements SessionAware {
         xrefs.addActionListener(event -> use(openXrefs));
         tracer.addActionListener(event -> use(openTracer));
         cfg.addActionListener(event -> use(openCfg));
+        dataFlow.addActionListener(event -> openDataFlow());
         debuggerButton.addActionListener(event -> debugSelected());
         panel.add(analyzeSelected);
         panel.add(traceBranches);
@@ -652,8 +657,23 @@ public final class InvestigationPanel extends JPanel implements SessionAware {
         panel.add(xrefs);
         panel.add(tracer);
         panel.add(cfg);
+        panel.add(dataFlow);
         panel.add(debuggerButton);
         return panel;
+    }
+
+    public void setDataFlowTimeline(RuntimeTimelineStore timeline) {
+        flowTimeline = timeline;
+    }
+
+    private void openDataFlow() {
+        InvestigationTarget target = selectedTarget();
+        InspectorSession current = session;
+        if (target == null || current == null || !target.classIdentifier().startsWith("c:")) return;
+        long request = generation;
+        DataFlowView.openLive(this, current, target.classIdentifier(), target.className(), target.methodName(),
+                target.descriptor(), flowTimeline,
+                () -> session == current && generation == request && target.equals(selectedTarget()));
     }
 
     private void debugSelected() {
@@ -692,6 +712,8 @@ public final class InvestigationPanel extends JPanel implements SessionAware {
         xrefs.setEnabled(attached && selected);
         tracer.setEnabled(attached && selected);
         cfg.setEnabled(attached && selected);
+        InvestigationTarget target = selectedTarget();
+        dataFlow.setEnabled(attached && target != null && target.classIdentifier().startsWith("c:"));
         debuggerButton.setEnabled(debugger != null && selected);
         cancelAssistant.setEnabled(assistantRunning && !assistantCancelled.get());
         exportAssistant.setEnabled(assistantReport != null && !loading);

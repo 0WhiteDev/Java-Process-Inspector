@@ -45,8 +45,9 @@ public final class McpTools {
         if (bridge) {
             definitions.keySet().retainAll(Set.of("jpi_get_session", "jpi_get_threads", "jpi_get_exceptions"));
             add("jpi_list_shared_cases", "List only cases explicitly shared in the desktop window.", "");
-            add("jpi_get_case_evidence", "Page through saved evidence nodes or edges from a shared case.",
-                    "case,section", integer(1, 1, 2), string(5, 5), "offset", integer(0, 0, 8000),
+            add("jpi_get_case_evidence", "Page through nodes, edges or pinned static dataflow reports from a shared case.",
+                    "case,section", integer(1, 1, 2), McpJson.object(Map.of("type", "string", "enum", List.of("nodes", "edges", "dataflow"))),
+                    "offset", integer(0, 0, 8000),
                     "limit", integer(25, 1, 50));
             add("jpi_compare_shared_cases", "Compare capture totals and evidence counts for the two shared cases.", "");
         }

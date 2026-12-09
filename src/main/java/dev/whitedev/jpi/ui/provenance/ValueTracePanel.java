@@ -7,6 +7,7 @@ import dev.whitedev.jpi.provenance.ValueTraceAnalyzer;
 import dev.whitedev.jpi.ui.Async;
 import dev.whitedev.jpi.ui.SessionAware;
 import dev.whitedev.jpi.ui.Ui;
+import dev.whitedev.jpi.ui.analysis.DataFlowView;
 import dev.whitedev.jpi.ui.timeline.RuntimeTimelineStore;
 import dev.whitedev.jpi.ui.timeline.TimelineEvent;
 import dev.whitedev.jpi.ui.timeline.TimelineSource;
@@ -29,6 +30,7 @@ import java.awt.GridLayout;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class ValueTracePanel extends JPanel implements SessionAware {
@@ -37,6 +39,7 @@ public final class ValueTracePanel extends JPanel implements SessionAware {
     private final JTextField value = new JTextField();
     private final JButton analyze = Ui.primaryButton("Trace value");
     private final JButton clear = Ui.secondaryButton("Clear");
+    private final JButton flow = Ui.secondaryButton("Data Flow for selected reference");
     private final JLabel status = new JLabel("Capture field writes or live trace events, then investigate a value");
     private final JLabel evidence = new JLabel("No analysis");
     private final JLabel fieldCount = new JLabel("--");
@@ -49,6 +52,7 @@ public final class ValueTracePanel extends JPanel implements SessionAware {
     private final JTextArea details = Ui.outputArea();
     private InspectorSession session;
     private boolean loading;
+    private List<ValueTraceAnalyzer.StaticReference> references = List.of();
 
     public ValueTracePanel(DeobfuscationWorkspace workspace, RuntimeTimelineStore timeline) {
         super(new BorderLayout(0, 16));
@@ -68,6 +72,8 @@ public final class ValueTracePanel extends JPanel implements SessionAware {
         actions.add(value);
         actions.add(clear);
         actions.add(analyze);
+        actions.add(flow);
+        flow.addActionListener(event -> openDataFlow());
         add(Ui.sectionHeader("Trace this value", "Correlate field provenance, runtime call paths, and static value users", actions), BorderLayout.NORTH);
 
         JPanel body = new JPanel(new BorderLayout(0, 10));
@@ -125,6 +131,7 @@ public final class ValueTracePanel extends JPanel implements SessionAware {
         links.setFillsViewportHeight(true);
         refs.setAutoCreateRowSorter(true);
         refs.setFillsViewportHeight(true);
+        refs.getSelectionModel().addListSelectionListener(event -> updateControls());
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Provenance chain", Ui.scroll(links));
         tabs.addTab("Static value users", Ui.scroll(refs));
@@ -162,6 +169,7 @@ public final class ValueTracePanel extends JPanel implements SessionAware {
     private void render(ValueTraceAnalyzer.Report report) {
         linksModel.setRowCount(0);
         refsModel.setRowCount(0);
+        references = report.references();
         Map<String, ValueTraceAnalyzer.Node> nodes = new HashMap<>();
         for (ValueTraceAnalyzer.Node node : report.nodes()) nodes.put(node.id(), node);
         StringBuilder chain = new StringBuilder();
@@ -200,6 +208,7 @@ public final class ValueTracePanel extends JPanel implements SessionAware {
     }
 
     private void reset() {
+        references = List.of();
         linksModel.setRowCount(0);
         refsModel.setRowCount(0);
         evidence.setText("No analysis");
@@ -207,12 +216,31 @@ public final class ValueTracePanel extends JPanel implements SessionAware {
         traceCount.setText("--");
         staticCount.setText("--");
         details.setText("Select a value or use Trace value on a captured field write.\n\nThe analysis uses bounded field and tracer histories, call IDs, thread and timestamp correlation, and static Xrefs.");
+        updateControls();
+    }
+
+    private ValueTraceAnalyzer.StaticReference selectedReference() {
+        int row = refs.getSelectedRow();
+        if (row < 0) return null;
+        int index = refs.convertRowIndexToModel(row);
+        if (index >= references.size()) return null;
+        var reference = references.get(index);
+        return reference.target().startsWith("c:") && reference.descriptor().startsWith("(") ? reference : null;
+    }
+
+    private void openDataFlow() {
+        InspectorSession current = session;
+        var reference = selectedReference();
+        if (current == null || reference == null) return;
+        DataFlowView.openLive(this, current, reference.target(), reference.owner(), reference.member(),
+                reference.descriptor(), timeline, () -> session == current && reference == selectedReference());
     }
 
     private void updateControls() {
         boolean attached = session != null;
         analyze.setEnabled(attached && !loading);
         clear.setEnabled(attached && !loading);
+        flow.setEnabled(attached && !loading && selectedReference() != null);
     }
 
     private static String time(long timestamp) {

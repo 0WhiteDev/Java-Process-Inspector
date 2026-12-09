@@ -62,6 +62,10 @@ class McpLocalBridgeIT {
                 assertTrue(evidence.get("hasMore").getAsBoolean());
                 assertFalse(evidence.toString().contains("private note"));
                 assertFalse(evidence.toString().contains(second.toString()));
+                JsonObject dataflow = data(call(input, output, 9, "jpi_get_case_evidence",
+                        Map.of("case", 2, "section", "dataflow")));
+                assertEquals(1, dataflow.getAsJsonArray("results").size());
+                assertTrue(dataflow.toString().contains("Possible static dependencies"));
                 JsonObject comparison = data(call(input, output, 7, "jpi_compare_shared_cases", Map.of()));
                 assertEquals(1, comparison.getAsJsonObject("delta").getAsJsonObject("edgeCounts").get("STATIC").getAsInt());
                 var previous = runtime.cases().snapshot();
@@ -91,7 +95,9 @@ class McpLocalBridgeIT {
         }
         CaseArchive.save(path, new InvestigationCase(new InvestigationCase.Manifest(CaseArchive.VERSION, "Fixture",
                 1, 2, false, List.of()), null, List.of(), Map.of(), List.of(), List.of(), null,
-                "", List.of(), "private note", List.of(), List.of(), graph.snapshot()));
+                "", List.of(), "private note", List.of(),
+                List.of(new InvestigationCase.Evidence("Data Flow", "Pinned slice", "", "sample", "()V",
+                        "Possible static dependencies")), graph.snapshot()));
         return path;
     }
 

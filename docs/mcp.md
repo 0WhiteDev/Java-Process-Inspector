@@ -31,7 +31,7 @@ Use **Share saved cases...** in **AI / MCP** to explicitly select up to two `.jp
 | Tool | Result |
 | --- | --- |
 | `jpi_list_shared_cases` | Shared slots, titles, capture times, counts and partial coverage flag |
-| `jpi_get_case_evidence` | Nodes or edges, requested with `case`, `section` (`nodes` or `edges`), and optional `offset` and `limit` (up to 50) |
+| `jpi_get_case_evidence` | Nodes, edges, or up to 16 explicitly pinned Data Flow reports, requested with `case`, `section` (`nodes`, `edges` or `dataflow`), and optional `offset` and `limit` (up to 50) |
 | `jpi_compare_shared_cases` | Slot 2 minus slot 1 for capture and relationship counts; no replay or matching of individual invocations |
 
 Select **Stop sharing cases** to revoke access. Already delivered data cannot be recalled. The bridge exposes saved graph labels and details, which may contain sensitive values. It does not provide raw class files, case notes, or archive paths. Evidence types and partial coverage are preserved: graph correlations are not proof of causation.

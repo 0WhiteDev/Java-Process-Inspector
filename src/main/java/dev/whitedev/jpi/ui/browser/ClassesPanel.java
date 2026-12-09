@@ -1,5 +1,6 @@
 package dev.whitedev.jpi.ui.browser;
 
+import dev.whitedev.jpi.analysis.dataflow.FlowResult;
 import dev.whitedev.jpi.attach.InspectorSession;
 import dev.whitedev.jpi.decompile.DecompilerOption;
 import dev.whitedev.jpi.decompile.DecompilerService;
@@ -23,6 +24,7 @@ import dev.whitedev.jpi.ui.CodeEditors;
 import dev.whitedev.jpi.ui.SessionAware;
 import dev.whitedev.jpi.ui.Ui;
 import dev.whitedev.jpi.ui.analysis.BytecodeCfgPanel;
+import dev.whitedev.jpi.ui.analysis.DataFlowView;
 import dev.whitedev.jpi.ui.analysis.DifferenceTracingPanel;
 import dev.whitedev.jpi.ui.context.AnalysisTarget;
 import dev.whitedev.jpi.ui.context.ContextActions;
@@ -84,6 +86,8 @@ public final class ClassesPanel extends JPanel implements SessionAware {
     private final JButton traceMethod = Ui.secondaryButton("Trace method");
     private final JButton showXrefs = Ui.secondaryButton("Xrefs");
     private final JButton showCfg = Ui.secondaryButton("CFG");
+    private final JButton showDataFlow = Ui.secondaryButton("Data Flow");
+    private boolean loadingDataFlow;
     private final JButton showDifferences = Ui.secondaryButton("Compare runs");
     private final JButton debugMethod = Ui.secondaryButton("Debug breakpoint");
     private final JButton applyHex = Ui.primaryButton("Apply hex bytecode");
@@ -365,6 +369,7 @@ public final class ClassesPanel extends JPanel implements SessionAware {
         traceMethod.setEnabled(false);
         showXrefs.setEnabled(false);
         showCfg.setEnabled(false);
+        showDataFlow.setEnabled(false);
         showDifferences.setEnabled(false);
         debugMethod.setEnabled(false);
         applyHex.setEnabled(false);
@@ -769,10 +774,12 @@ public final class ClassesPanel extends JPanel implements SessionAware {
         traceMethod.addActionListener(event -> traceSelectedMethod());
         showXrefs.addActionListener(event -> showSelectedXrefs());
         showCfg.addActionListener(event -> showSelectedCfg());
+        showDataFlow.addActionListener(event -> showSelectedDataFlow());
         showDifferences.addActionListener(event -> showSelectedDifferences());
         debugMethod.addActionListener(event -> debugSelectedMethod());
         controls.add(refresh);
         controls.add(showCfg);
+        controls.add(showDataFlow);
         controls.add(showDifferences);
         controls.add(showXrefs);
         controls.add(debugMethod);
@@ -981,6 +988,9 @@ public final class ClassesPanel extends JPanel implements SessionAware {
         String cfgUnavailable = cfgUnavailableReason(selected, method);
         showCfg.setEnabled(cfgUnavailable == null);
         showCfg.setToolTipText(cfgUnavailable);
+        showDataFlow.setEnabled(!loadingDataFlow && session != null && selected != null && method != null
+                && selected.id.equals(methodClassId));
+        showDataFlow.setToolTipText("Analyze possible value dependencies for the selected method");
         showDifferences.setEnabled(differences != null && cfgUnavailable == null);
         showDifferences.setToolTipText(differences == null ? "Difference tracing is unavailable" : cfgUnavailable);
         debugMethod.setEnabled(debugger != null && methodAvailable);
@@ -1024,6 +1034,31 @@ public final class ClassesPanel extends JPanel implements SessionAware {
         }
         cfg.selectTarget(selected.id, selected.name, method.name, method.descriptor);
         openCfg.run();
+    }
+
+    private void showSelectedDataFlow() {
+        InspectorSession current = session;
+        LoadedClassInfo selected = list.getSelectedValue();
+        MethodInfo method = (MethodInfo) methodSelector.getSelectedItem();
+        if (loadingDataFlow || current == null || selected == null || method == null || !selected.id.equals(methodClassId))
+            return;
+        long generation = methodLoadGeneration;
+        String methodKey = method.name + method.descriptor;
+        Operation operation = bytecodeOperation();
+        loadingDataFlow = true;
+        refreshMethodPatchState();
+        Async.run(() -> FlowResult.live(current.request(operation, selected.id), selected.id, method.name,
+                method.descriptor, timeline == null ? List.of() : timeline.events()), result -> {
+            loadingDataFlow = false;
+            refreshMethodPatchState();
+            if (session != current || !methodSelectionMatches(generation, selected.id, methodKey)) return;
+            var view = new DataFlowView(result.graph(), selected.name + "." + methodKey + " | " + selected.id, result.observations());
+            JOptionPane.showMessageDialog(this, view, "Bytecode Data Flow", JOptionPane.PLAIN_MESSAGE);
+        }, error -> {
+            loadingDataFlow = false;
+            refreshMethodPatchState();
+            if (session == current && methodSelectionMatches(generation, selected.id, methodKey)) Ui.error(this, error);
+        });
     }
 
     public void setDebuggerIntegration(DebuggerPanel debugger, Runnable openDebugger) {

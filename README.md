@@ -153,6 +153,7 @@ This message commonly appears when a Java 21 agent is loaded into a target runni
 | File Monitor | Live Java file operations with caller attribution, local allow/block/redirect rules, bounded previews, and Timeline correlation |
 | Xrefs | Static and observed Called by and Calls edges, field and type references, constants, and method-level string or endpoint users |
 | Bytecode CFG | Interactive basic-block graph with branches, exception edges, dominators, complexity, dead code, and live execution counts |
+| [Bytecode Data Flow](docs/data-flow.md) | Static operand origins, consumers, backward and forward slices, and controlling branches, including offline cases |
 | Difference tracing | Two-run behavioral comparison with common and unique methods, ordered branch transitions, changed returns, API-call differences, and the first observed divergence |
 | Investigation | Deterministic automatic assistant with staged progress, bounded call graph expansion, likely chains, crypto/network evidence, suggested probes, Markdown export, and selected-method CFG |
 | Deobfuscation | Persistent aliases, notes, tags, colors, scoped AutoMap, package exclusions, mapping exports, and Code Executor name resolution |

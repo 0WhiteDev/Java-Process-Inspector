@@ -4,7 +4,7 @@
 2. Perform the action you want to study. Start Live Tracer or other diagnostics explicitly if you need them. Case recording collects available observations; it never enables probes, exception recording, or file interception on its own.
 3. Filter the catalog by class name or loader, select definitions, then click **Capture selected classes**. The catalog is refreshed at Stop. Use **Refresh catalog** to select a class that loaded after Start. You can add the current Investigation Assistant report and CFG coverage explicitly.
 4. Click **Stop recording**, then **Save case**. If the target disconnects, the observations and classes already captured remain available as a partial case.
-5. Use **Open offline** to reopen the file. Use **Saved classes** for decompilation, method Xrefs and static CFG; **Search** for classes, members, string literals, mappings, notes and observations; and **Timeline and traces** for runtime history, exceptions, the call graph and saved analysis. **Notes and bookmarks** can be edited and saved back to the case. Offline analysis does not connect to a JVM or re-execute any recorded action.
+5. Use **Open offline** to reopen the file. Use **Saved classes** for decompilation, method Xrefs, static CFG and [Data Flow](data-flow.md); **Search** for classes, members, string literals, mappings, notes and observations; and **Timeline and traces** for runtime history, exceptions, the call graph and saved analysis. **Notes and bookmarks** can be edited and saved back to the case. Offline analysis does not connect to a JVM or re-execute any recorded action.
 
 ## Coverage and limits
 
