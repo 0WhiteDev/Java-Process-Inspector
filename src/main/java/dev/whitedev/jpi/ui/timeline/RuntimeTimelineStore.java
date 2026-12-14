@@ -67,9 +67,12 @@ public final class RuntimeTimelineStore {
         List<TimelineEvent> ordered = new ArrayList<>(events.values());
         ordered.sort(Comparator.comparingLong(TimelineEvent::timestamp).thenComparing(TimelineEvent::key));
         Map<String, TimelineEvent> calls = new LinkedHashMap<>();
+        Map<String, String> taskByCall = new LinkedHashMap<>();
         Map<String, List<TimelineEvent>> callsByThread = new LinkedHashMap<>();
         List<TimelineEvent> allCalls = new ArrayList<>();
         for (TimelineEvent event : ordered) {
+            if (event.source() == TimelineSource.ASYNC && "CALL".equals(event.phase()) && !event.callId().isEmpty())
+                taskByCall.put(event.callId(), event.value());
             if (!event.callId().isEmpty() && event.source() == TimelineSource.TRACE
                     && !calls.containsKey(event.callId())) {
                 calls.put(event.callId(), event);
@@ -82,6 +85,11 @@ public final class RuntimeTimelineStore {
         Map<String, String> roots = new LinkedHashMap<>();
         List<CorrelatedEvent> output = new ArrayList<>(ordered.size());
         for (TimelineEvent event : ordered) {
+            String task = event.source() == TimelineSource.ASYNC ? event.value() : taskByCall.get(event.callId());
+            if (task != null && !task.isEmpty()) {
+                output.add(new CorrelatedEvent(event, "Task #" + task, "Observed task ID"));
+                continue;
+            }
             String correlation = directCorrelation(event, calls, roots);
             String basis = correlation.isEmpty() ? "" : "call ID";
             if (correlation.isEmpty()) {

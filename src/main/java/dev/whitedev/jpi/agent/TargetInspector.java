@@ -1,5 +1,7 @@
 package dev.whitedev.jpi.agent;
 
+import dev.whitedev.jpi.agent.async.AsyncTracer;
+
 import dev.whitedev.jpi.agent.analysis.ConstantPoolSearch;
 import dev.whitedev.jpi.agent.analysis.DeobfuscationInventory;
 import dev.whitedev.jpi.agent.analysis.FieldWriteAnalyzer;
@@ -63,6 +65,7 @@ final class TargetInspector {
     private final ClassTransformationCoordinator coordinator;
     private final TraceManager traceManager;
     private final ApiHookManager apiHookManager;
+    private final AsyncTracer asyncTracer;
     private final CfgManager cfgManager;
     private final FieldWriteManager fieldWriteManager;
     private final FileInterceptorManager fileInterceptorManager;
@@ -80,6 +83,7 @@ final class TargetInspector {
         this.coordinator = new ClassTransformationCoordinator(instrumentation, registry);
         this.traceManager = new TraceManager(coordinator);
         this.apiHookManager = new ApiHookManager(instrumentation, coordinator);
+        this.asyncTracer = new AsyncTracer(coordinator);
         this.cfgManager = new CfgManager(coordinator);
         this.fieldWriteManager = new FieldWriteManager(coordinator);
         this.fileInterceptorManager = new FileInterceptorManager(instrumentation, coordinator);
@@ -419,6 +423,30 @@ final class TargetInspector {
         return apiHookManager.events();
     }
 
+    String startAsyncTrace(String payload) throws Exception {
+        if (payload.length() > 256) throw new IOException("Invalid async trace scope");
+        String[] parts = payload.split("\n", -1);
+        if (parts.length < 2 || parts.length > 9) throw new IOException("Select 1 to 8 concrete class IDs");
+        Map<String, Class<?>> definitions = new LinkedHashMap<>();
+        for (int i = 1; i < parts.length; i++) {
+            String id = parts[i];
+            if (!id.matches("c:[0-9a-f]{1,8}"))
+                throw new IOException("Use exact loaded definition IDs beginning with c:");
+            Class<?> type = resolveClass(id);
+            requireRedefinable(type);
+            definitions.put(id, type);
+        }
+        return asyncTracer.start(definitions, Integer.parseInt(parts[0]));
+    }
+
+    String stopAsyncTrace() {
+        return asyncTracer.stop();
+    }
+
+    String asyncTraceEvents() {
+        return asyncTracer.events();
+    }
+
     String fieldWriteSites(String payload) throws Exception {
         FieldTarget field = fieldTarget(payload, false);
         StringBuilder output = new StringBuilder();
@@ -681,6 +709,7 @@ final class TargetInspector {
         cfgManager.close();
         traceManager.close();
         apiHookManager.close();
+        asyncTracer.close();
         fieldWriteManager.close();
         fileInterceptorManager.close();
         coordinator.restoreAll();

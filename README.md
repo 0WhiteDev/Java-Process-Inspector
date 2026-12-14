@@ -141,6 +141,7 @@ This message commonly appears when a Java 21 agent is loaded into a target runni
 |---|---|
 | Overview | Live heap, non-heap, class, thread, GC, uptime, and full thread-dump data |
 | Runtime timeline | Unified trace, API hook, profiler, thread lifecycle, network, class-load, field-write, snapshot, and action-marker events correlated by call ID, parent call, thread, and time |
+| [Async tracer](docs/async-tracer.md) | Observe task handoffs with explicit task IDs and follow them across threads in Timeline and Evidence Graph |
 | Profiler | Timed JFR recordings with CPU and allocation flame graphs plus locks, exceptions, GC, threads, and I/O analysis |
 | Exception Analyzer | Live JFR exception dashboard with rolling counts, session totals, first/last seen, distinct threads, observed locations, and tracer/CFG/debugger navigation |
 | Thread Analyzer | Live deadlock detection, lock ownership graph, CPU hot threads, contention metrics, parking, thread state history, and creation timeline |

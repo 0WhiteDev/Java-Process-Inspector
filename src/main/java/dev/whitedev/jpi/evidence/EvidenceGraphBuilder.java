@@ -73,6 +73,8 @@ public final class EvidenceGraphBuilder {
             store.connect(node, method(symbol), Kind.OBSERVED, "Trace", "Instrumented definition for call #" + sequence);
             calls.putIfAbsent(sequence, new Call(node, Long.toString(trace.parent()), trace.timestamp(), ""));
         }
+        Map<String, String> asyncNodes = new HashMap<>();
+        Map<String, String> asyncStarts = new HashMap<>();
         for (TimelineEvent event : events) {
             if (event.source() != TimelineSource.TRACE || event.callId().isEmpty()) continue;
             Call existing = calls.get(event.callId());
@@ -110,6 +112,11 @@ public final class EvidenceGraphBuilder {
             String label = event.summary().isBlank() ? source : event.summary();
             String node = store.addNode("Timeline", event.key(), label,
                     source + " | " + Instant.ofEpochMilli(event.timestamp()) + "\n" + event.details(), event.symbol());
+            if (event.source() == TimelineSource.ASYNC) {
+                asyncNodes.put(event.key(), node);
+                if ("START".equals(event.phase())) asyncStarts.put(event.value(), node);
+                continue;
+            }
             if (event.source() == TimelineSource.FIELD_WRITE && event.symbol() != null) {
                 store.connect(method(event.symbol()), node, Kind.OBSERVED, source, "Writer recorded by the field write probe");
             }
@@ -121,6 +128,41 @@ public final class EvidenceGraphBuilder {
                 correlate(node, event, source);
             }
         }
+        for (TimelineEvent event : events) {
+            if (event.source() != TimelineSource.ASYNC || !isTaskId(event.value())) continue;
+            String task = asyncTask(event.value());
+            String node = asyncNodes.get(event.key());
+            String source = event.source().toString();
+            switch (event.phase()) {
+                case "SUBMIT" -> {
+                    store.connect(node, task, Kind.OBSERVED, source, "Observed task registration");
+                    Call parent = calls.get(event.parentCallId());
+                    if (parent != null) store.connect(parent.node(), node, Kind.OBSERVED, source, "Submitting call ID");
+                    if (isTaskId(event.subject()))
+                        store.connect(asyncTask(event.subject()), task, Kind.OBSERVED, source, "Task submitted from active task context");
+                }
+                case "START" -> store.connect(task, node, Kind.OBSERVED, source, "Registered task body entered");
+                case "END" -> store.connect(asyncStarts.getOrDefault(event.value(), task), node, Kind.OBSERVED,
+                        source, "Recorded exit from the task body");
+                case "CALL" -> {
+                    String start = asyncStarts.getOrDefault(event.value(), task);
+                    store.connect(start, node, Kind.OBSERVED, source, "Task context observed at method entry");
+                    Call worker = calls.get(event.callId());
+                    if (worker != null)
+                        store.connect(node, worker.node(), Kind.OBSERVED, source, "Recorded worker call ID");
+                }
+                default -> {
+                }
+            }
+        }
+    }
+
+    private String asyncTask(String id) {
+        return store.addNode("Async task", id, "Async task #" + id, "Observed handoff identifier", null);
+    }
+
+    private static boolean isTaskId(String id) {
+        return id.matches("[1-9][0-9]{0,18}");
     }
 
     private static boolean correlatable(TimelineSource source) {

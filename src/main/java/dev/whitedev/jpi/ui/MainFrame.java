@@ -62,6 +62,7 @@ import dev.whitedev.jpi.ui.threads.ThreadAnalyzerPanel;
 import dev.whitedev.jpi.ui.timeline.RuntimeTimelinePanel;
 import dev.whitedev.jpi.ui.timeline.RuntimeTimelineStore;
 import dev.whitedev.jpi.ui.tracing.ApiHooksPanel;
+import dev.whitedev.jpi.ui.tracing.AsyncTracerPanel;
 import dev.whitedev.jpi.ui.tracing.LiveTracerPanel;
 import dev.whitedev.jpi.ui.tracing.XrefsPanel;
 import dev.whitedev.jpi.ui.workspace.DeobfuscationWorkspacePanel;
@@ -289,7 +290,8 @@ public final class MainFrame extends JFrame {
         searchEverything.setContextActions(contextActions);
         InvestigationCasePanel cases = new InvestigationCasePanel(mappingWorkspace, timelineStore,
                 investigation::caseReport, cfg::caseEvidence);
-        views = new ArrayList<>(Arrays.asList(overview, timeline, profiler, exceptions, threadAnalyzer, debugger, classes, tracer, callGraph, apiHooks, fileMonitor, xrefs,
+        AsyncTracerPanel asyncTracer = new AsyncTracerPanel(timelineStore, classes::selectedDefinitionId);
+        views = new ArrayList<>(Arrays.asList(overview, timeline, profiler, exceptions, threadAnalyzer, debugger, classes, tracer, callGraph, apiHooks, asyncTracer, fileMonitor, xrefs,
                 cfg, differences,
                 investigation, deobfuscation, fingerprint,
                 constantSearch, executor, fields, fieldWrites, valueTrace, loaders, environment, network, heapObjects, nativeSymbols,
@@ -309,6 +311,7 @@ public final class MainFrame extends JFrame {
         addCard("Live tracer", tracer);
         addCard("Call graph", callGraph);
         addCard("API hooks", apiHooks);
+        addCard("Async tracer", asyncTracer);
         addCard("File Monitor", fileMonitor);
         addCard("Xrefs", xrefs);
         addCard("Bytecode CFG", cfg);
@@ -538,6 +541,7 @@ public final class MainFrame extends JFrame {
         addNavigation(sidebar, "Live tracer");
         addNavigation(sidebar, "Call graph");
         addNavigation(sidebar, "API hooks");
+        addNavigation(sidebar, "Async tracer");
         addNavigation(sidebar, "File Monitor");
         addNavigation(sidebar, "Network activity");
         addGroup(sidebar, "Code analysis", SectionIcon.Kind.CODE);

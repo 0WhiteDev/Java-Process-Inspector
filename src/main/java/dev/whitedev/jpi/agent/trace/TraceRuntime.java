@@ -1,5 +1,7 @@
 package dev.whitedev.jpi.agent.trace;
 
+import dev.whitedev.jpi.agent.async.AsyncRuntime;
+
 import java.lang.reflect.Array;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -62,6 +64,7 @@ public final class TraceRuntime {
             CALLS.put(Long.valueOf(token), call);
             if (capture) recordIncoming(call, frames);
             stack.addLast(Long.valueOf(token));
+            if (capture) AsyncRuntime.observedCall(token);
             return token;
         } catch (Throwable ignored) {
             return 0L;

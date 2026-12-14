@@ -1092,6 +1092,11 @@ public final class ClassesPanel extends JPanel implements SessionAware {
         });
     }
 
+    public String selectedDefinitionId() {
+        LoadedClassInfo selected = list.getSelectedValue();
+        return selected == null ? "" : selected.id;
+    }
+
     public void selectClass(String className) {
         if (className == null || className.isBlank()) return;
         search.setText(className);

@@ -14,7 +14,8 @@ public enum TimelineSource {
     PROFILER("JFR profiler"),
     THREAD("Thread analyzer"),
     VALUE_TRACE("Value trace"),
-    MARKER("Marker");
+    MARKER("Marker"),
+    ASYNC("Async handoff");
 
     private final String label;
 

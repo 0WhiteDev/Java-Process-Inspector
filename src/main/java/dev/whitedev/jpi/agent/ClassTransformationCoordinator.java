@@ -12,7 +12,7 @@ import java.util.Map;
 
 public final class ClassTransformationCoordinator {
     public enum Layer {
-        CFG, FIELD_WRITES, LIVE_TRACER, API_HOOKS, FILE_MONITOR
+        CFG, FIELD_WRITES, LIVE_TRACER, API_HOOKS, FILE_MONITOR, ASYNC_TRACER
     }
 
     @FunctionalInterface

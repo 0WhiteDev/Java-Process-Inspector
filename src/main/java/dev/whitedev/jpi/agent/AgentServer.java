@@ -218,6 +218,9 @@ final class AgentServer implements Runnable {
         registry.put(Operation.API_HOOK_START, payload -> WireProtocol.utf8(inspector.startApiHooks(payload)));
         registry.put(Operation.API_HOOK_STOP, payload -> WireProtocol.utf8(inspector.stopApiHooks()));
         registry.put(Operation.API_HOOK_EVENTS, payload -> WireProtocol.utf8(inspector.apiHookEvents()));
+        registry.put(Operation.ASYNC_TRACE_START, payload -> WireProtocol.utf8(inspector.startAsyncTrace(payload)));
+        registry.put(Operation.ASYNC_TRACE_STOP, payload -> WireProtocol.utf8(inspector.stopAsyncTrace()));
+        registry.put(Operation.ASYNC_TRACE_EVENTS, payload -> WireProtocol.utf8(inspector.asyncTraceEvents()));
         registry.put(Operation.HEAP_SCAN, payload -> WireProtocol.utf8(inspector.heapScan(payload)));
         registry.put(Operation.HEAP_OBJECT, payload -> WireProtocol.utf8(inspector.heapObject(payload)));
         registry.put(Operation.HEAP_DUMP, payload -> WireProtocol.utf8(inspector.heapDump(payload)));

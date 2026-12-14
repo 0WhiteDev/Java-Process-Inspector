@@ -104,11 +104,13 @@ public final class CaseRecorder {
         }
         String key = "event-" + (timeline.size() + 1);
         String summary = details ? clip(event.summary(), 192) : event.source().toString();
+        boolean async = event.source() == TimelineSource.ASYNC;
         TimelineEvent observation = new TimelineEvent(key, event.timestamp(), event.source(),
-                details ? clip(event.thread(), 64) : "", numericId(event.callId()), numericId(event.parentCallId()), summary,
-                details ? clip(event.details(), 256) : "", details ? clip(event.subject(), 96) : "",
-                details || event.source() == TimelineSource.TRACE ? clip(event.phase(), 32) : "",
-                details ? clip(event.value(), 96) : "",
+                details ? clip(event.thread(), 64) : async ? numericId(event.thread()) : "",
+                numericId(event.callId()), numericId(event.parentCallId()), summary,
+                details ? clip(event.details(), 256) : "", async ? numericId(event.subject()) : details ? clip(event.subject(), 96) : "",
+                details || async || event.source() == TimelineSource.TRACE ? clip(event.phase(), 32) : "",
+                async ? numericId(event.value()) : details ? clip(event.value(), 96) : "",
                 event.symbol() != null && CaseArchive.jsonLength(event.symbol()) <= 768 ? event.symbol() : null);
         int cost = CaseArchive.jsonLength(observation) + 1;
         if (timelineBytes + cost > RECORD_BUDGET) {
